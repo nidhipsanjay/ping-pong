@@ -31,14 +31,21 @@ class GameEngine:
         self.game_over = False
 
         # Load sounds (make sure files exist in assets folder)
-        self.sound_paddle_hit = pygame.mixer.Sound("assets/paddle_hit.wav")
-        self.sound_wall_bounce = pygame.mixer.Sound("assets/wall_bounce.wav")
-        self.sound_score = pygame.mixer.Sound("assets/score.wav")
+        # NOTE: The sound files are assumed to exist in 'assets/'
+        try:
+            self.sound_paddle_hit = pygame.mixer.Sound("assets/paddle_hit.wav")
+            self.sound_wall_bounce = pygame.mixer.Sound("assets/wall_bounce.wav")
+            self.sound_score = pygame.mixer.Sound("assets/score.wav")
 
-        # Optional: adjust volumes
-        self.sound_paddle_hit.set_volume(0.5)
-        self.sound_wall_bounce.set_volume(0.3)
-        self.sound_score.set_volume(0.7)
+            # Optional: adjust volumes
+            self.sound_paddle_hit.set_volume(0.5)
+            self.sound_wall_bounce.set_volume(0.3)
+            self.sound_score.set_volume(0.7)
+        except pygame.error as e:
+            print(f"Warning: Could not load sound files. Ensure they are in the 'assets/' folder. Error: {e}")
+            # Create dummy sounds to prevent crashes
+            self.sound_paddle_hit = self.sound_wall_bounce = self.sound_score = type('DummySound', (object,), {'play': lambda: None})()
+
 
     def handle_input(self):
         keys = pygame.key.get_pressed()
@@ -52,22 +59,31 @@ class GameEngine:
             return
 
         prev_vy = self.ball.velocity_y
+        prev_vx = self.ball.velocity_x # Track previous velocity for precise collision handling
 
         # Move ball
         self.ball.move()
 
-        # Paddle collisions
-        if self.ball.rect().colliderect(self.player.rect()):
+        # --- Enhanced Paddle Collision Check ---
+        
+        # Player (Left) Paddle Collision
+        if self.ball.rect().colliderect(self.player.rect()) and prev_vx < 0:
+            # Move ball out of the paddle to prevent sticking
             self.ball.x = self.player.x + self.player.width
             self.ball.velocity_x *= -1
             self.sound_paddle_hit.play()
 
-        elif self.ball.rect().colliderect(self.ai.rect()):
+        # AI (Right) Paddle Collision
+        elif self.ball.rect().colliderect(self.ai.rect()) and prev_vx > 0:
+            # Move ball out of the paddle to prevent sticking
             self.ball.x = self.ai.x - self.ball.width
             self.ball.velocity_x *= -1
             self.sound_paddle_hit.play()
 
-        # Wall bounce
+        # --- End Enhanced Paddle Collision Check ---
+
+        # Wall bounce (y-axis only, x-axis is for scoring)
+        # Note: self.ball.move() handles the velocity change for y-axis
         if self.ball.velocity_y != prev_vy:
             self.sound_wall_bounce.play()
 
@@ -107,9 +123,9 @@ class GameEngine:
 
             # Replay options
             options = [
-                "Press 3 for Best of 3",
-                "Press 5 for Best of 5",
-                "Press 7 for Best of 7",
+                "Press 3 for Best of 3 (First to 2)",
+                "Press 5 for Best of 5 (First to 3)",
+                "Press 7 for Best of 7 (First to 4)",
                 "Press ESC to Exit"
             ]
             for i, line in enumerate(options):
@@ -129,13 +145,13 @@ class GameEngine:
                     exit()
                 if event.type == pygame.KEYDOWN:
                     if event.key == pygame.K_3:
-                        self.win_score = 2  # Best of 3 → first to 2
+                        self.win_score = 2  # Best of 3 -> first to 2
                         waiting = False
                     elif event.key == pygame.K_5:
-                        self.win_score = 3  # Best of 5 → first to 3
+                        self.win_score = 3  # Best of 5 -> first to 3
                         waiting = False
                     elif event.key == pygame.K_7:
-                        self.win_score = 4  # Best of 7 → first to 4
+                        self.win_score = 4  # Best of 7 -> first to 4
                         waiting = False
                     elif event.key == pygame.K_ESCAPE:
                         pygame.quit()
